@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock Paper Scissors</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Rock Paper Scissors</h1>
+        <p>First to 3 wins!</p>
+
+        <div class="scoreboard">
+            <div class="score-box">
+                <div>You</div>
+                <div class="score-value" id="player-score">{{ player_score }}</div>
+            </div>
+            <div class="score-box">
+                <div>AI</div>
+                <div class="score-value" id="ai-score">{{ ai_score }}</div>
+            </div>
+        </div>
+
+        <div class="arena">
+            <div class="hand" id="player-hand">✊</div>
+            <div class="hand" id="ai-hand">✊</div>
+        </div>
+
+        <div class="result-overlay">
+            <div class="result-message" id="result-message">Choose your weapon!</div>
+        </div>
+
+        <div class="controls" id="controls">
+            <button class="btn-choice" onclick="play('rock')">✊</button>
+            <button class="btn-choice" onclick="play('paper')">✋</button>
+            <button class="btn-choice" onclick="play('scissors')">✌️</button>
+        </div>
+
+        <div class="match-result" id="match-result">
+            <h2 id="match-winner-text"></h2>
+            <button class="btn-reset" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const emojis = {
+            'rock': '✊',
+            'paper': '✋',
+            'scissors': '✌️'
+        };
+
+        function play(choice) {
+            // Disable buttons
+            const buttons = document.querySelectorAll('.btn-choice');
+            buttons.forEach(btn => btn.disabled = true);
+            
+            // Reset message
+            document.getElementById('result-message').innerText = "Battle!";
+            
+            // Start Animation
+            const playerHand = document.getElementById('player-hand');
+            const aiHand = document.getElementById('ai-hand');
+            
+            playerHand.innerText = '✊';
+            aiHand.innerText = '✊';
+            playerHand.classList.add('shake');
+            aiHand.classList.add('shake');
+
+            // Fetch result after delay (simulating processing/anticipation)
+            setTimeout(() => {
+                fetch('/play', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ choice: choice })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Stop animation
+                    playerHand.classList.remove('shake');
+                    aiHand.classList.remove('shake');
+                    
+                    // Show choices
+                    playerHand.innerText = emojis[data.user_choice];
+                    aiHand.innerText = emojis[data.computer_choice];
+                    
+                    // Show Result
+                    const resultMsg = document.getElementById('result-message');
+                    resultMsg.innerText = data.result;
+                    resultMsg.className = 'result-message'; // Reset classes
+                    if (data.result_code === 'user') resultMsg.classList.add('win');
+                    else if (data.result_code === 'ai') resultMsg.classList.add('lose');
+                    else resultMsg.classList.add('tie');
+
+                    // Update Score
+                    document.getElementById('player-score').innerText = data.player_score;
+                    document.getElementById('ai-score').innerText = data.ai_score;
+
+                    // Check Game Over
+                    if (data.game_over) {
+                        document.getElementById('controls').style.display = 'none';
+                        const matchResult = document.getElementById('match-result');
+                        const winnerText = document.getElementById('match-winner-text');
+                        winnerText.innerText = data.match_winner + " Wins the Match!";
+                        matchResult.classList.add('show');
+                    } else {
+                        // Re-enable buttons
+                        buttons.forEach(btn => btn.disabled = false);
+                    }
+                });
+            }, 1500); // 1.5s animation duration
+        }
+
+        function resetGame() {
+            fetch('/reset', { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload(); // Simplest way to reset UI state
+                }
+            });
+        }
+    </script>
+</body>
+</html>
